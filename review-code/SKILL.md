@@ -1,6 +1,6 @@
 ---
 name: review-code
-description: Review code changes or an existing codebase against engineering principles — constants over magic values, DRY, domain organization, single responsibility, KISS, approved dependencies, explanatory names, disciplined comments, error handling, and more. Produces severity-tagged findings plus follow-up actions — a prioritized todo table for your own changes, a markdown todo file for full-codebase reviews, or a grouped change-suggestion comment on someone else's PR. Comment cleanup is delegated to the delete-comments skill. Use when asked to review a PR, diff, or code.
+description: Review code changes or an existing codebase against engineering principles — constants over magic values, DRY, domain organization, single responsibility, KISS, approved dependencies, explanatory names, disciplined comments, error handling, and more. Produces severity-tagged findings plus follow-up actions — a prioritized todo table for your own changes, a markdown todo file for full-codebase reviews, or a grouped change-suggestion comment on someone else's PR. Comment cleanup is delegated to the delete-comments skill; duplication is checked by the deduplicate-code skill when available. Use when asked to review a PR, diff, or code.
 ---
 
 # Review Code
@@ -31,6 +31,8 @@ Look for: numeric literals other than obvious `0`/`1`/`-1` indices; the same str
 ### 2. DRY
 
 If code is duplicated, extract a utility function. One copy lives in the right package/crate/module; others import it.
+
+This principle gets a mechanized check — run the deduplicate-code skill per the **Duplication pass** below instead of relying on your eyes for anything but the smallest diffs.
 
 Look for: near-identical blocks ≥ 3 lines; copy-paste with small renames; two functions differing only in a value that should be a parameter. Do not force-merge unrelated code that merely *looks* similar — duplication is cheaper than the wrong abstraction.
 
@@ -109,6 +111,17 @@ Expose only what is needed. No speculative generality.
 
 Look for: `pub`/`export`/public members nothing outside the module uses; options and parameters no caller passes; "this might be useful later" designs. YAGNI.
 
+## Duplication pass
+
+DRY (Principle 2) is checked with the **deduplicate-code** skill when it's available. Run it on the same scope instead of hunting for duplication by hand:
+
+- Map the scope to its mode — uncommitted changes → `working-tree`, PR or branch with commits → `branch`, full codebase → `repo`.
+- Its **same-purpose** clusters are your DRY findings — severity `Should fix`, principle `DRY`, every member cited as `file:line`, and the suggested canonical member as the concrete suggestion. Clusters spanning multiple areas are the strongest findings; new code that reimplements something existing outranks parallel variations of old code.
+- **Intentional variation** is not a finding — the same rule as the DRY principle's "duplication is cheaper than the wrong abstraction". Mention it only if the variation looks accidental.
+- **False positives** (boilerplate, DTOs, route tables, test setup) are dropped silently.
+- The structural pass runs by default. Its questions — the semantic model download, scope on a large repo — batch with any other open questions and go to the user once. If the user declines, or the skill or jscpd is unavailable, fall back to reading for duplication yourself and say in the report that the scan didn't run.
+- Even when the user asked for changes to be applied, never consolidate duplicates yourself — deduplication is a refactor the user decides on. The review reports it; the user orders it.
+
 ## Findings
 
 Report each finding as:
@@ -166,5 +179,6 @@ End with:
 - Counts per severity
 - Counts per principle (which problems dominate — that's signal about the author or the area)
 - Comment findings, tagged with their delete-comments categories
+- Whether the duplication pass ran (mode and passes), or why it didn't
 - Out-of-scope observations, kept separate
 - A one-line overall verdict
